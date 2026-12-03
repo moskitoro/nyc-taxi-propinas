@@ -54,3 +54,8 @@ def cliente(carpeta_modelos, csv_sintetico):
 @pytest.fixture
 def viaje() -> dict:
     return json.loads(EJEMPLO.read_text(encoding="utf-8"))
+
+
+def pytest_configure(config):
+    # Aviso interno de starlette (cliente de pruebas) con anyio reciente; no afecta a la API
+    config.addinivalue_line("filterwarnings", "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning")

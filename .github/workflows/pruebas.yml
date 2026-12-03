@@ -65,3 +65,40 @@ jobs:
             echo "Debió fallar"; exit 1
           fi
           test ! -e ci/outputs/invalida.csv
+
+  api:
+    name: Fases 3 y 4 – API y monitoreo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: fase-3/requirements.txt
+      - name: Instalar dependencias
+        run: pip install -r fase-3/requirements.txt
+      - name: Pruebas de la Fase 3
+        working-directory: fase-3
+        run: python -m pytest -v
+      - name: Pruebas de la Fase 4
+        working-directory: fase-4
+        run: python -m pytest -v
+      - name: Imágenes Docker y pruebas dentro de los contenedores
+        run: |
+          docker build -f fase-3/Dockerfile --build-arg GIT_COMMIT=${{ github.sha }} -t nyc-taxi-propinas:fase3 .
+          docker build -f fase-4/Dockerfile --build-arg GIT_COMMIT=${{ github.sha }} -t nyc-taxi-propinas:fase4 .
+          docker run --rm nyc-taxi-propinas:fase3 python -m pytest -q
+          docker run --rm nyc-taxi-propinas:fase4 python -m pytest -q
+      - name: Ensayo de la Fase 4 (2 válidas + 1 inválida -> 3 solicitudes, 33,3 %)
+        run: |
+          mkdir -p ci-logs && chmod 777 ci-logs
+          docker run -d --name api -p 8000:8000 -v "$PWD/ci-logs:/app/logs" nyc-taxi-propinas:fase4
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
+          python fase-3/cliente.py
+          python fase-3/cliente.py --input fase-3/data/ejemplo_viaje_aeropuerto.json
+          python fase-3/cliente.py --sin fare_amount
+          cat ci-logs/registro_predicciones.csv
+          docker exec api python monitoreo.py | tee salida.txt
+          grep -q "Total de solicitudes: 3" salida.txt && grep -q "33,3 %" salida.txt
+          docker rm -f api

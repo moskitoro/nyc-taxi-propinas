@@ -20,3 +20,8 @@ else:
 csv_sintetico = _fase3.csv_sintetico
 carpeta_modelos = _fase3.carpeta_modelos
 viaje = _fase3.viaje
+
+
+def pytest_configure(config):
+    # Aviso interno de starlette (cliente de pruebas) con anyio reciente; no afecta a la API
+    config.addinivalue_line("filterwarnings", "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning")
