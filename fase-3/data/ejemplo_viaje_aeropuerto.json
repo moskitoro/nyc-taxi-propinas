@@ -1,0 +1,1 @@
+{"VendorID": 1, "tpep_pickup_datetime": "2015-01-15 18:40:00", "tpep_dropoff_datetime": "2015-01-15 19:31:00", "passenger_count": 2, "trip_distance": 17.3, "pickup_longitude": -73.9822, "pickup_latitude": 40.7614, "RateCodeID": 2, "dropoff_longitude": -73.7781, "dropoff_latitude": 40.6413, "fare_amount": 52.0, "extra": 0.0, "tolls_amount": 5.33}

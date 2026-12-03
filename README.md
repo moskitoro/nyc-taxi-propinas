@@ -59,6 +59,18 @@ nyc-taxi-propinas/
     ├── models/                         # v1 y v2: modelo.joblib, metrics.json, metadata.json
     ├── outputs/                        # predicciones generadas
     └── tests/                          # pruebas con pytest
+├── fase-3/                             # API REST (ver fase-3/README.md)
+│   ├── api.py                          # /health, /predict, /train (reutiliza fase-2/propinas)
+│   ├── cliente.py                      # cliente de prueba
+│   ├── Dockerfile, requirements.txt
+│   ├── data/                           # viajes de ejemplo en JSON
+│   └── tests/                          # pruebas con pytest
+└── fase-4/                             # monitoreo (ver fase-4/README.md)
+    ├── api_registro.py                 # API de la Fase 3 + registro de cada /predict
+    ├── registro.py, monitoreo.py       # registro CSV y métricas de operación
+    ├── Dockerfile
+    ├── logs/registro_muestra.csv       # registro usado en el reporte
+    └── tests/
 ```
 
 ## 4. Fase 1 – Modelo predictivo
@@ -187,3 +199,34 @@ python train.py --data data/yellow_tripdata_2015-01.csv --target propina_generos
 python predict.py --model models/v1/modelo.joblib --input data/ejemplo_prediccion.csv --output outputs/predicciones.csv
 python -m pytest -v
 ```
+
+## 6. Fase 3 – API REST
+
+La API consulta el modelo y entrena versiones nuevas por HTTP, reutilizando el código y las versiones de la Fase 2. Detalles, ejemplos y evidencia en [`fase-3/README.md`](fase-3/README.md). La versión entregada de las fases 3 y 4 es la etiqueta de Git **`entrega-3`**.
+
+| Operación | Qué hace |
+| --- | --- |
+| `GET /health` | La API está en ejecución; versión configurada y disponibles. |
+| `POST /predict` | Un viaje en JSON → `prediccion` (0/1), probabilidad y `version`. Entradas inválidas → 422 con la variable; modelo no disponible → 503. |
+| `POST /train` | Entrena con la configuración de la Fase 2 y guarda una versión nueva (`v3`, ...) sin tocar las anteriores. |
+
+Uso rápido (desde la raíz):
+
+```bash
+docker build -f fase-3/Dockerfile -t nyc-taxi-propinas:fase3 .
+docker run --rm -p 8000:8000 -v "${PWD}/fase-2/data:/app/data:ro" -v "${PWD}/fase-2/models:/app/models" nyc-taxi-propinas:fase3
+python fase-3/cliente.py
+```
+
+La versión activa se elige con la variable `MODELO_VERSION` (por defecto `v2`).
+
+## 7. Fase 4 – Monitoreo
+
+Cada llamada a `/predict` (también las rechazadas) queda en un CSV con fecha y hora, código HTTP, versión y predicción; `monitoreo.py` calcula el total de solicitudes y el porcentaje de fallidas. El reporte, las versiones `v1`/`v2` y la política de reentrenamiento están en [`fase-4/README.md`](fase-4/README.md).
+
+```bash
+docker build -f fase-4/Dockerfile -t nyc-taxi-propinas:fase4 .
+docker run --rm -p 8000:8000 -v "${PWD}/fase-2/models:/app/models" -v "${PWD}/fase-4/logs:/app/logs" nyc-taxi-propinas:fase4
+python fase-4/monitoreo.py
+```
+
