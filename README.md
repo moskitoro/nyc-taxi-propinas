@@ -202,7 +202,7 @@ python -m pytest -v
 
 ## 6. Fase 3 – API REST
 
-La API consulta el modelo y entrena versiones nuevas por HTTP, reutilizando el código y las versiones de la Fase 2. Detalles, ejemplos y evidencia en [`fase-3/README.md`](fase-3/README.md).
+La API consulta el modelo y entrena versiones nuevas por HTTP, reutilizando el código y las versiones de la Fase 2. Detalles, ejemplos y evidencia en [`fase-3/README.md`](fase-3/README.md). La versión entregada de las fases 3 y 4 es la etiqueta de Git **`entrega-3`**.
 
 | Operación | Qué hace |
 | --- | --- |

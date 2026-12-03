@@ -2,6 +2,8 @@
 
 **Proyecto Integrado – Modelos y Simulación de Sistemas I – Universidad de Antioquia (2026-2)** · Docente: Andrés Felipe Parra Barragán
 
+**Versión entregada (Entrega 3):** etiqueta de Git [`entrega-3`](https://github.com/moskitoro/nyc-taxi-propinas/tree/entrega-3) en la rama `main`.
+
 | Integrante | Correo |
 | --- | --- |
 | Oscar Julian Toro Arroyave | <o.toro@udea.edu.co> |
@@ -20,6 +22,7 @@ fase-3/
 ├── cliente.py             # cliente de prueba (Python estándar): /health + una predicción
 ├── requirements.txt       # versiones fijas (las del modelo de la Fase 2 + FastAPI)
 ├── Dockerfile             # se construye desde la raíz del repositorio
+├── docs/evidencia/        # capturas C1–C4 (sección 8)
 ├── data/
 │   ├── ejemplo_viaje.json             # viaje corto en Manhattan (fila 1 de fase-2/data/ejemplo_prediccion.csv)
 │   └── ejemplo_viaje_aeropuerto.json  # viaje Midtown → JFK (fila 2 del mismo CSV)
@@ -94,7 +97,7 @@ La API se configura con variables de entorno:
 | `FRACCION_MUESTRA` | Fracción de viajes con tarjeta para `/train` | `0.05` | `0.05` |
 | `SEMILLA` | Semilla de `/train` | `42` | `42` |
 
-**Cómo seleccionar una versión disponible:** `GET /health` lista las versiones en `versiones_disponibles`. Para usar otra, se inicia la API con `MODELO_VERSION`, por ejemplo `MODELO_VERSION=v1 uvicorn api:app --port 8000` (local) o `docker run -e MODELO_VERSION=v1 ...` (Docker). La versión activa es `v2` (ROC-AUC de prueba 0,6685 frente a 0,6661 de `v1`). Una versión creada con `/train` no se activa sola: hay que reiniciar la API con su identificador.
+**Cómo seleccionar una versión disponible:** `GET /health` lista las versiones en `versiones_disponibles`. Para usar otra, se inicia la API con `MODELO_VERSION`, por ejemplo `MODELO_VERSION=v1 uvicorn api:app --port 8000` (local) o `docker run -e MODELO_VERSION=v1 ...` (Docker). La versión activa es `v2` (ROC-AUC de prueba 0,6685 frente a 0,6661 de `v1`); `v3` es la que creó la prueba de `/train` (sección 7). Una versión creada con `/train` no se activa sola: hay que reiniciar la API con su identificador.
 
 ## 5. Ejecución
 
@@ -135,6 +138,12 @@ docker run --rm -p 8000:8000 \
   nyc-taxi-propinas:fase3
 ```
 
+En PowerShell (Windows) el mismo comando va en una sola línea, sin las `\`:
+
+```powershell
+docker run --rm -p 8000:8000 -v "${PWD}\fase-2\data:/app/data:ro" -v "${PWD}\fase-2\models:/app/models" nyc-taxi-propinas:fase3
+```
+
 - **Puerto:** `8000` (el servidor escucha en `0.0.0.0` dentro del contenedor; `-p 8000:8000` lo publica).
 - **Datos:** `fase-2/data` montado en `/app/data` (solo lectura); ahí debe estar `yellow_tripdata_2015-01.csv` para usar `/train` (ver `fase-2/README.md`, sección 5).
 - **Modelos:** `fase-2/models` montado en `/app/models`. Las versiones que cree `/train` quedan en el computador después de cerrar el contenedor.
@@ -173,13 +182,33 @@ Con la API corriendo en Docker y el CSV en `fase-2/data/`:
 curl -X POST http://localhost:8000/train
 ```
 
-Respuesta esperada: `201` con `"version": "v3"`, la carpeta `models/v3` y sus archivos (`metadata.json`, `metrics.json`, `modelo.joblib`), el ROC-AUC de prueba y la versión activa. La carpeta `fase-2/models/v3/` aparece en el computador y `v1` y `v2` no cambian. La API sigue prediciendo con `v2` hasta que se reinicie con `MODELO_VERSION=v3`.
+Resultado obtenido (captura [C3](docs/evidencia/C3.png)): `version: v3`, carpeta `/app/models/v3` con `metadata.json`, `metrics.json` y `modelo.joblib`, **ROC-AUC de prueba 0,6661** y `version_activa: v2`. La carpeta `fase-2/models/v3/` quedó en el computador (montaje persistente) y `v1` y `v2` no cambiaron. Como `/train` usa la configuración de la Fase 2 (muestra del 5 %, semilla 42), `v3` reproduce exactamente a `v1` y al modelo de la Fase 1: mismas 391.615 filas válidas y mismo ROC-AUC. Su `metadata.json` registra `"comando": "POST /train (fraccion=0.05, semilla=42)"`, el commit del código y 39,9 s de entrenamiento. La API siguió prediciendo con `v2` hasta reiniciarla con otra `MODELO_VERSION`.
 
-## 8. Evidencia
+## 8. Evidencia de ejecución
 
-| Paso | Comando | Captura |
-| --- | --- | --- |
-| Construir e iniciar el contenedor | `docker build ...` y `docker run ...` (sección 5) | [C1](docs/evidencia/C1.png) |
-| `/health` y predicción con el cliente | `python cliente.py` | [C2](docs/evidencia/C2.png) |
-| `/train` y versión nueva guardada | `curl -X POST http://localhost:8000/train` y `ls fase-2/models` | [C3](docs/evidencia/C3.png) |
-| Pruebas | `docker run --rm nyc-taxi-propinas:fase3 python -m pytest -v` | [C4](docs/evidencia/C4.png) |
+Todo se ejecutó con los comandos de la sección 5 en **Docker Desktop sobre Windows 11 (x64)**, motor Docker 29.4.1 `linux/amd64`, imagen `python:3.13-slim`. La versión `v3` registra en `metadata.json` el commit `7343442` del código.
+
+| Paso | Comando (resumido) | Resultado | Captura |
+| --- | --- | --- | --- |
+| Construir e iniciar el contenedor | `docker build -f fase-3/Dockerfile ...` y `docker run -d --name api3 -p 8000:8000 ...` | Imagen `nyc-taxi-propinas:fase3`; Uvicorn escuchando en `0.0.0.0:8000`. | [C1](docs/evidencia/C1.png) |
+| `/health` y predicción con el cliente | `curl.exe http://localhost:8000/health` y `python fase-3/cliente.py` | `/health` → 200 con `v2` configurada; `/predict` → 200, `prediccion: 0`, probabilidad 0,4545, `version: v2`. | [C2](docs/evidencia/C2.png) |
+| `/train` y versión nueva | `curl.exe -X POST http://localhost:8000/train` | `v3` guardada con sus 3 archivos, ROC-AUC 0,6661 (sección 7). | [C3](docs/evidencia/C3.png) |
+| Pruebas | `docker run --rm nyc-taxi-propinas:fase3 python -m pytest -v` | **8 passed**. | [C4](docs/evidencia/C4.png) |
+
+Las capturas están en [`docs/evidencia/`](docs/evidencia/).
+
+## 9. Trabajo colaborativo (Git Flow)
+
+| Rama | Uso |
+| --- | --- |
+| `main` | Versión estable de cada entrega (etiquetas `entrega-2` y `entrega-3`). |
+| `develop` | Integración del trabajo de la fase. |
+| `feature/fase-3-y-4` | Fases 3 y 4, creada desde `develop` e integrada con un Pull Request revisado por el otro integrante. |
+
+## 10. Fuentes consultadas y código externo
+
+- Documentación de FastAPI (rutas, modelos de Pydantic, `RequestValidationError`, manejadores de excepciones, `TestClient`) y de Uvicorn.
+- Documentación de Pydantic v2 (modo estricto, `field_validator`).
+- Documentación de Docker: `Dockerfile`, `EXPOSE`, publicación de puertos y *bind mounts*.
+- Código de la Fase 2 de este mismo repositorio (`fase-2/propinas/`), reutilizado sin copiarlo.
+- Herramientas de IA: se usó Claude (Anthropic) como asistente para organizar el código, las pruebas y la documentación; el equipo revisó, ejecutó y verificó los resultados.

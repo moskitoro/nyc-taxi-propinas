@@ -2,6 +2,8 @@
 
 **Proyecto Integrado – Modelos y Simulación de Sistemas I – Universidad de Antioquia (2026-2)** · Docente: Andrés Felipe Parra Barragán
 
+**Versión entregada (Entrega 3):** etiqueta de Git [`entrega-3`](https://github.com/moskitoro/nyc-taxi-propinas/tree/entrega-3) en la rama `main`.
+
 | Integrante | Correo |
 | --- | --- |
 | Oscar Julian Toro Arroyave | <o.toro@udea.edu.co> |
@@ -17,6 +19,7 @@ fase-4/
 ├── registro.py            # escritura del CSV (modo agregar, encabezado solo al crearlo)
 ├── monitoreo.py           # total de solicitudes y porcentaje de fallidas
 ├── Dockerfile             # se construye desde la raíz del repositorio
+├── docs/evidencia/        # capturas D1–D4 (sección 6)
 ├── logs/
 │   └── registro_muestra.csv   # registro de la ejecución del reporte (sección 5)
 └── tests/test_monitoreo.py    # 5 pruebas del registro y del script
@@ -28,7 +31,7 @@ Cada llamada a `POST /predict` agrega **una fila** al archivo `logs/registro_pre
 
 | Columna | Contenido |
 | --- | --- |
-| `fecha_hora` | Fecha y hora local de la solicitud (ISO 8601). |
+| `fecha_hora` | Fecha y hora de la solicitud en UTC (reloj del contenedor), formato ISO 8601. |
 | `estado_http` | Código devuelto: `200`, `422` (entrada inválida), `503` (modelo no disponible), `500`. |
 | `version` | Versión del modelo que produjo la respuesta. Vacía si la solicitud se rechazó antes de usar el modelo. |
 | `prediccion` | `1` o `0`. Vacía en un error. |
@@ -51,6 +54,12 @@ docker run --rm -p 8000:8000 \
   -v "${PWD}/fase-4/logs:/app/logs" \
   -e MODELO_VERSION=v2 \
   nyc-taxi-propinas:fase4
+```
+
+En PowerShell (Windows), en una sola línea:
+
+```powershell
+docker run -d --name api4 -p 8000:8000 -v "${PWD}\fase-2\data:/app/data:ro" -v "${PWD}\fase-2\models:/app/models" -v "${PWD}\fase-4\logs:/app/logs" -e MODELO_VERSION=v2 nyc-taxi-propinas:fase4
 ```
 
 **Local** (Python 3.13, con `pip install -r ../fase-3/requirements.txt`):
@@ -99,18 +108,21 @@ python -m pytest -v
 
 ## 4. Versiones del modelo
 
-Se reutilizan las dos versiones de la Fase 2, guardadas en `fase-2/models/`:
+Se reutilizan las dos versiones de la Fase 2, guardadas en `fase-2/models/`, y la creada al probar `/train` en la Fase 3:
 
 | Versión | Configuración | ROC-AUC prueba | Exactitud balanceada | Estado |
 | --- | --- | --- | --- | --- |
 | `v1` | 5 % de los viajes con tarjeta, semilla 42 (reproduce la Fase 1) | 0,6661 | 0,6106 | anterior |
 | **`v2`** | 10 % de los viajes con tarjeta, semilla 42 | **0,6685** | **0,6133** | **activa** |
+| `v3` | Creada con `POST /train` (5 %, semilla 42); reproduce a `v1` | 0,6661 | 0,6106 | candidata guardada |
 
 - **Cuál usa la API:** la indicada en `MODELO_VERSION` (por defecto `v2`). Se ve en `GET /health` (`version_configurada`), en cada respuesta de `/predict` (`version`) y en la columna `version` del registro.
 - **Cómo volver a la anterior:** reiniciar la API con `MODELO_VERSION=v1` (en Docker: `-e MODELO_VERSION=v1`). No hay que copiar ni borrar archivos: ambas versiones siguen en `fase-2/models/`.
-- Una versión creada con `POST /train` (por ejemplo `v3`) queda en la misma carpeta y se activa igual, con `MODELO_VERSION=v3`.
+- `v3` (creada con `POST /train`) queda en la misma carpeta y se activaría igual, con `MODELO_VERSION=v3`. No se activa porque no mejora a `v2` (ROC-AUC 0,6661 frente a 0,6685), como pide la política de la sección 5.
 
 ## 5. Reporte
+
+Ejecución en Docker Desktop sobre Windows 11 (x64), con la imagen `nyc-taxi-propinas:fase4` y el registro montado en `fase-4/logs` (capturas D1–D3).
 
 **Solicitudes enviadas** (sobre un registro vacío, con la versión `v2` activa):
 
@@ -124,12 +136,12 @@ Se reutilizan las dos versiones de la Fase 2, guardadas en `fase-2/models/`:
 
 ```csv
 fecha_hora,estado_http,version,prediccion
-2026-12-03T04:45:58,200,v2,0
-2026-12-03T04:45:58,200,v2,0
-2026-12-03T04:45:58,422,,
+2026-12-03T23:39:47,200,v2,0
+2026-12-03T23:39:47,200,v2,0
+2026-12-03T23:39:47,422,,
 ```
 
-**Salida de `python monitoreo.py --registro logs/registro_muestra.csv`:**
+**Salida de `docker exec api4 python monitoreo.py`:**
 
 ```text
 Total de solicitudes: 3
@@ -149,11 +161,26 @@ Versión que predijo: v2: 2
 
 Cada vez que la TLC publique un mes nuevo de viajes de taxis amarillos (con la propina real de los pagos con tarjeta), un integrante del equipo ejecutará `POST /train` con ese archivo para crear una versión candidata. El equipo comparará la candidata y la versión activa con el **ROC-AUC** (la métrica principal de la Fase 2) sobre los mismos viajes reservados de ese mes, que ninguna de las dos usó para entrenar. La candidata se activa con `MODELO_VERSION` solo si su ROC-AUC supera al de la activa en al menos 0,005 sin bajar la exactitud balanceada; si no, se conserva la activa y la candidata queda guardada.
 
-## 6. Evidencia
+## 6. Evidencia de ejecución
 
-| Paso | Comando | Captura |
-| --- | --- | --- |
-| API con registro y versión identificada | `docker run ... nyc-taxi-propinas:fase4` (sección 3) y `curl http://localhost:8000/health` | [D1](docs/evidencia/D1.png) |
-| Dos solicitudes válidas y una inválida | Los tres comandos de `cliente.py` (sección 3) | [D2](docs/evidencia/D2.png) |
-| Registro y métricas | `cat fase-4/logs/registro_predicciones.csv` y `python monitoreo.py` | [D3](docs/evidencia/D3.png) |
-| Pruebas | `docker run --rm nyc-taxi-propinas:fase4 python -m pytest -v` | [D4](docs/evidencia/D4.png) |
+Docker Desktop sobre Windows 11 (x64), motor Docker 29.4.1 `linux/amd64`, imagen `python:3.13-slim`.
+
+| Paso | Comando (resumido) | Resultado | Captura |
+| --- | --- | --- | --- |
+| API con registro y versión identificada | `docker run -d --name api4 ... -v "${PWD}\fase-4\logs:/app/logs" -e MODELO_VERSION=v2 nyc-taxi-propinas:fase4` y `curl.exe http://localhost:8000/health` | Uvicorn en `0.0.0.0:8000`; `version_configurada: v2`; disponibles `v1`, `v2`, `v3`. | [D1](docs/evidencia/D1.png) |
+| Dos solicitudes válidas y una inválida | Los tres comandos de `cliente.py` (sección 3) | `200` (v2), `200` (v2) y `422` por falta de `fare_amount`. | [D2](docs/evidencia/D2.png) |
+| Registro y métricas | `Get-Content fase-4\logs\registro_predicciones.csv` y `docker exec api4 python monitoreo.py` | 3 filas (`200, 200, 422`); **3 solicitudes, 33,3 % fallidas**. | [D3](docs/evidencia/D3.png) |
+| Pruebas | `docker run --rm nyc-taxi-propinas:fase4 python -m pytest -v` | **5 passed**. | [D4](docs/evidencia/D4.png) |
+
+Las capturas están en [`docs/evidencia/`](docs/evidencia/).
+
+## 7. Trabajo colaborativo (Git Flow)
+
+Igual que en las fases anteriores: rama `feature/fase-3-y-4` creada desde `develop`, Pull Request revisado por el otro integrante hacia `develop`, y de `develop` a `main` con la etiqueta `entrega-3`.
+
+## 8. Fuentes consultadas y código externo
+
+- Documentación de Starlette y FastAPI sobre *middleware* HTTP y `request.state`.
+- Documentación de Python: módulo `csv` (`DictWriter`, `DictReader`), `threading.Lock` y `argparse`.
+- Especificación técnica de las fases 3 y 4 del curso (ejemplo del registro y del cálculo de la tasa de fallos).
+- Herramientas de IA: se usó Claude (Anthropic) como asistente para organizar el código, las pruebas y la documentación; el equipo revisó, ejecutó y verificó los resultados.
