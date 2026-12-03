@@ -235,3 +235,8 @@ fase-2/outputs/*
 # Credenciales (nunca se suben)
 kaggle.json
 .kaggle/
+
+# Fase 4: el registro de cada ejecución no se sube; solo la muestra usada en el reporte
+fase-4/logs/*
+!fase-4/logs/.gitkeep
+!fase-4/logs/registro_muestra.csv
