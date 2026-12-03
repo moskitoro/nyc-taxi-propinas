@@ -1,0 +1,12 @@
+# Python 3.13. Las librerías del modelo son las mismas de la Fase 2 (el .joblib necesita scikit-learn 1.6.1)
+numpy==2.1.3
+pandas==2.2.3
+scipy==1.15.3
+scikit-learn==1.6.1
+joblib==1.5.1
+# API
+fastapi==0.115.12
+uvicorn==0.34.3
+# Pruebas (cliente de pruebas de FastAPI) y cliente de ejemplo
+httpx==0.28.1
+pytest==8.4.2
